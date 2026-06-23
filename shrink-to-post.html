@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shrink to Post</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 20px;
+    background: #1a1a1a;
+    color: #eee;
+    min-height: 100vh;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 22px;
+  }
+  .subtitle {
+    color: #888;
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .credit {
+    color: #777;
+    font-size: 12px;
+    margin: 0 0 20px;
+  }
+  .credit a {
+    color: inherit;
+    text-decoration: underline;
+  }
+  .controls {
+    background: #262626;
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field label {
+    font-size: 12px;
+    color: #aaa;
+  }
+  .field input[type="number"] {
+    width: 110px;
+    padding: 8px 10px;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    color: #eee;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  .field input[type="range"] {
+    width: 140px;
+  }
+  .quality-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .quality-value {
+    min-width: 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: #ccc;
+  }
+  button {
+    padding: 8px 14px;
+    background: #3a7bd5;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  button:hover { background: #4a8be5; }
+  button:disabled { background: #444; cursor: not-allowed; }
+  button.secondary {
+    background: #444;
+  }
+  button.secondary:hover { background: #555; }
+  .drop-zone {
+    border: 2px dashed #555;
+    border-radius: 8px;
+    padding: 40px 20px;
+    text-align: center;
+    background: #222;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-bottom: 16px;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: #3a7bd5;
+    background: #2a3548;
+  }
+  .drop-zone p {
+    margin: 0;
+    color: #aaa;
+  }
+  .drop-zone .small {
+    font-size: 12px;
+    color: #666;
+    margin-top: 6px;
+  }
+  #fileInput { display: none; }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: #262626;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .card .preview {
+    background: #111
+      repeating-conic-gradient(#2a2a2a 0% 25%, transparent 0% 50%) 50% / 20px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 180px;
+    max-height: 280px;
+    overflow: hidden;
+  }
+  .card .preview img {
+    max-width: 100%;
+    max-height: 280px;
+    display: block;
+  }
+  .card .info {
+    padding: 12px;
+    font-size: 12px;
+    color: #bbb;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .card .info .name {
+    color: #eee;
+    font-weight: 600;
+    word-break: break-all;
+  }
+  .card .info .stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: #999;
+  }
+  .savings {
+    color: #6ad17e;
+    font-weight: 600;
+  }
+  .savings.negative {
+    color: #d76a6a;
+  }
+  .card .actions {
+    display: flex;
+    gap: 6px;
+    padding: 0 12px 12px;
+  }
+  .card .actions button {
+    flex: 1;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .toolbar .status {
+    color: #888;
+    font-size: 13px;
+  }
+  .error {
+    color: #d76a6a;
+    font-size: 12px;
+    margin-top: 4px;
+  }
+  .processing {
+    opacity: 0.6;
+  }
+
+  /* Gallery */
+  .gallery {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.92);
+    z-index: 1000;
+    display: none;
+    flex-direction: column;
+    padding: 12px;
+  }
+  .gallery.open { display: flex; }
+  .gallery-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    color: #eee;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .gallery-title {
+    font-size: 14px;
+    color: #ddd;
+    word-break: break-all;
+    flex: 1;
+    min-width: 0;
+  }
+  .gallery-counter {
+    font-size: 12px;
+    color: #888;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .gallery-close {
+    background: #444;
+    border: none;
+    color: #eee;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .gallery-close:hover { background: #555; }
+
+  .gallery-body {
+    flex: 1;
+    display: flex;
+    gap: 12px;
+    overflow: hidden;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .gallery-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #111
+      repeating-conic-gradient(#1a1a1a 0% 25%, transparent 0% 50%) 50% / 24px 24px;
+    border-radius: 8px;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+  }
+  .gallery-pane .pane-label {
+    background: rgba(0, 0, 0, 0.65);
+    color: #eee;
+    font-size: 12px;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .gallery-pane .pane-label .dims {
+    color: #aaa;
+    font-variant-numeric: tabular-nums;
+  }
+  .gallery-pane .img-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    min-height: 0;
+    padding: 8px;
+  }
+  .gallery-pane img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .gallery-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 10px;
+  }
+  .gallery-nav button.nav {
+    background: #3a7bd5;
+    color: white;
+    border: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .gallery-nav button.nav:hover { background: #4a8be5; }
+  .gallery-nav button.nav:disabled {
+    background: #333;
+    color: #666;
+    cursor: not-allowed;
+  }
+  .gallery-nav .hint {
+    color: #777;
+    font-size: 12px;
+    text-align: center;
+    flex: 1;
+  }
+
+  @media (max-width: 720px) {
+    .gallery-body {
+      flex-direction: column;
+    }
+    .gallery-nav button.nav {
+      width: 64px;
+      height: 64px;
+    }
+    .gallery-nav .hint {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <h1>Shrink to Post</h1>
+  <p class="subtitle">Resize images proportionally and convert to WebP for smaller image posting sizes. Runs entirely in your browser — nothing is uploaded.</p>
+  <p class="credit">Generated and human-reviewed by <a href="https://inventwithpython.com">Al Sweigart</a>. This app works offline and you own it forever, just save the .html file.</p>
+
+  <div class="controls">
+    <div class="field">
+      <label for="maxWidth">Max width (px)</label>
+      <input type="number" id="maxWidth" min="1" placeholder="e.g. 1920">
+    </div>
+    <div class="field">
+      <label for="maxHeight">Max height (px)</label>
+      <input type="number" id="maxHeight" min="1" placeholder="e.g. 1080">
+    </div>
+    <div class="field">
+      <label for="quality">WebP quality</label>
+      <div class="quality-row">
+        <input type="range" id="quality" min="1" max="100" value="85">
+        <span class="quality-value" id="qualityValue">85</span>
+      </div>
+    </div>
+    <button id="reprocessBtn" class="secondary" disabled>Reprocess all</button>
+    <button id="downloadAllBtn" disabled>Download all</button>
+    <button id="galleryBtn" class="secondary" disabled>Open gallery</button>
+    <button id="clearBtn" class="secondary" disabled>Clear</button>
+  </div>
+
+  <div class="drop-zone" id="dropZone" tabindex="0">
+    <p><strong>Drag &amp; drop images here</strong>, click to select, or paste from clipboard (Ctrl/Cmd+V).</p>
+    <p class="small">Multiple files supported. At least one of width or height must be set.</p>
+    <input type="file" id="fileInput" accept="image/*" multiple>
+  </div>
+
+  <div class="toolbar">
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="results" id="results"></div>
+
+  <div class="gallery" id="gallery" aria-hidden="true">
+    <div class="gallery-header">
+      <div class="gallery-title" id="galleryTitle"></div>
+      <div class="gallery-counter" id="galleryCounter"></div>
+      <button class="gallery-close" id="galleryClose" aria-label="Close gallery">×</button>
+    </div>
+    <div class="gallery-body" id="galleryBody">
+      <div class="gallery-pane">
+        <div class="pane-label">
+          <span>Original</span>
+          <span class="dims" id="origDims"></span>
+        </div>
+        <div class="img-wrap"><img id="origImg" alt="Original"></div>
+      </div>
+      <div class="gallery-pane">
+        <div class="pane-label">
+          <span>Resized (WebP)</span>
+          <span class="dims" id="resDims"></span>
+        </div>
+        <div class="img-wrap"><img id="resImg" alt="Resized"></div>
+      </div>
+    </div>
+    <div class="gallery-nav">
+      <button class="nav" id="galleryPrev" aria-label="Previous image">‹</button>
+      <div class="hint">Use ← / → keys, swipe, or tap the buttons</div>
+      <button class="nav" id="galleryNext" aria-label="Next image">›</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const maxWidthEl = document.getElementById('maxWidth');
+  const maxHeightEl = document.getElementById('maxHeight');
+  const qualityEl = document.getElementById('quality');
+  const qualityValueEl = document.getElementById('qualityValue');
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const resultsEl = document.getElementById('results');
+  const reprocessBtn = document.getElementById('reprocessBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const galleryBtn = document.getElementById('galleryBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const statusEl = document.getElementById('status');
+
+  const galleryEl = document.getElementById('gallery');
+  const galleryTitle = document.getElementById('galleryTitle');
+  const galleryCounter = document.getElementById('galleryCounter');
+  const galleryClose = document.getElementById('galleryClose');
+  const galleryPrev = document.getElementById('galleryPrev');
+  const galleryNext = document.getElementById('galleryNext');
+  const galleryBody = document.getElementById('galleryBody');
+  const origImg = document.getElementById('origImg');
+  const resImg = document.getElementById('resImg');
+  const origDims = document.getElementById('origDims');
+  const resDims = document.getElementById('resDims');
+
+  const items = [];
+  let galleryIndex = 0;
+
+  qualityEl.addEventListener('input', () => {
+    qualityValueEl.textContent = qualityEl.value;
+  });
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+  fileInput.addEventListener('change', (e) => {
+    handleFiles(e.target.files);
+    fileInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(evt => {
+    dropZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(evt => {
+    dropZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.remove('dragover');
+    });
+  });
+  dropZone.addEventListener('drop', (e) => {
+    const files = e.dataTransfer.files;
+    handleFiles(files);
+  });
+
+  window.addEventListener('paste', (e) => {
+    const cbItems = e.clipboardData && e.clipboardData.items;
+    if (!cbItems) return;
+    const files = [];
+    for (const it of cbItems) {
+      if (it.kind === 'file') {
+        const f = it.getAsFile();
+        if (f && f.type.startsWith('image/')) files.push(f);
+      }
+    }
+    if (files.length) {
+      e.preventDefault();
+      handleFiles(files);
+    }
+  });
+
+  reprocessBtn.addEventListener('click', reprocessAll);
+  clearBtn.addEventListener('click', clearAll);
+  downloadAllBtn.addEventListener('click', downloadAll);
+  galleryBtn.addEventListener('click', () => openGallery(0));
+  galleryClose.addEventListener('click', closeGallery);
+  galleryPrev.addEventListener('click', () => navGallery(-1));
+  galleryNext.addEventListener('click', () => navGallery(1));
+
+  document.addEventListener('keydown', (e) => {
+    if (!galleryEl.classList.contains('open')) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); navGallery(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); navGallery(1); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeGallery(); }
+  });
+
+  // Touch swipe
+  let touchStartX = null;
+  let touchStartY = null;
+  galleryBody.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  galleryBody.addEventListener('touchend', (e) => {
+    if (touchStartX == null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    touchStartX = null;
+    touchStartY = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      navGallery(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  maxWidthEl.addEventListener('change', updateButtonState);
+  maxHeightEl.addEventListener('change', updateButtonState);
+
+  function updateButtonState() {
+    const hasItems = items.length > 0;
+    reprocessBtn.disabled = !hasItems;
+    downloadAllBtn.disabled = !hasItems || items.some(i => !i.resizedBlob);
+    galleryBtn.disabled = !hasItems;
+    clearBtn.disabled = !hasItems;
+  }
+
+  function setStatus(msg) {
+    statusEl.textContent = msg;
+  }
+
+  function getConstraints() {
+    const w = parseInt(maxWidthEl.value, 10);
+    const h = parseInt(maxHeightEl.value, 10);
+    return {
+      maxW: Number.isFinite(w) && w > 0 ? w : null,
+      maxH: Number.isFinite(h) && h > 0 ? h : null,
+    };
+  }
+
+  function computeTargetSize(srcW, srcH, maxW, maxH) {
+    if (maxW == null && maxH == null) {
+      return { w: srcW, h: srcH, scale: 1 };
+    }
+    let scale = 1;
+    if (maxW != null && maxH != null) {
+      scale = Math.min(maxW / srcW, maxH / srcH);
+    } else if (maxW != null) {
+      scale = maxW / srcW;
+    } else {
+      scale = maxH / srcH;
+    }
+    scale = Math.min(scale, 1);
+    const w = Math.max(1, Math.round(srcW * scale));
+    const h = Math.max(1, Math.round(srcH * scale));
+    return { w, h, scale };
+  }
+
+  async function handleFiles(fileList) {
+    const { maxW, maxH } = getConstraints();
+    if (maxW == null && maxH == null) {
+      setStatus('Set max width and/or max height first.');
+      return;
+    }
+
+    const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+    if (!files.length) {
+      setStatus('No image files found.');
+      return;
+    }
+
+    setStatus(`Loading ${files.length} image(s)...`);
+
+    for (const file of files) {
+      const item = {
+        id: cryptoId(),
+        file,
+        name: file.name || `pasted-${Date.now()}.png`,
+        originalSize: file.size,
+        originalW: 0,
+        originalH: 0,
+        originalUrl: URL.createObjectURL(file),
+        resizedW: 0,
+        resizedH: 0,
+        resizedBlob: null,
+        objectUrl: null,
+        error: null,
+      };
+      items.push(item);
+      renderCard(item);
+      processItem(item);
+    }
+    updateButtonState();
+  }
+
+  function cryptoId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Math.random().toString(36).slice(2);
+  }
+
+  async function processItem(item) {
+    item.error = null;
+    const card = document.querySelector(`[data-id="${item.id}"]`);
+    if (card) card.classList.add('processing');
+
+    try {
+      const img = await loadImage(item.originalUrl);
+      item.originalW = img.naturalWidth;
+      item.originalH = img.naturalHeight;
+
+      const { maxW, maxH } = getConstraints();
+      const { w, h } = computeTargetSize(img.naturalWidth, img.naturalHeight, maxW, maxH);
+      item.resizedW = w;
+      item.resizedH = h;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const quality = Math.min(1, Math.max(0.01, parseInt(qualityEl.value, 10) / 100));
+      const blob = await canvasToWebp(canvas, quality);
+      if (!blob) throw new Error('WebP encoding failed (browser may not support WebP encoding).');
+
+      if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+      item.resizedBlob = blob;
+      item.objectUrl = URL.createObjectURL(blob);
+    } catch (err) {
+      item.error = err.message || String(err);
+    } finally {
+      if (card) card.classList.remove('processing');
+      renderCard(item);
+      updateButtonState();
+      const remaining = items.filter(i => !i.resizedBlob && !i.error).length;
+      if (remaining === 0) setStatus(`${items.length} image(s) ready.`);
+      else setStatus(`Processing... ${remaining} remaining.`);
+    }
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Could not decode image.'));
+      img.src = url;
+    });
+  }
+
+  function canvasToWebp(canvas, quality) {
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), 'image/webp', quality);
+    });
+  }
+
+  function renderCard(item) {
+    let card = document.querySelector(`[data-id="${item.id}"]`);
+    const isNew = !card;
+    if (isNew) {
+      card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.id = item.id;
+      resultsEl.appendChild(card);
+    }
+
+    const baseName = item.name.replace(/\.[^.]+$/, '');
+    const outName = baseName + '.webp';
+
+    const savings = item.resizedBlob
+      ? ((1 - item.resizedBlob.size / item.originalSize) * 100)
+      : null;
+
+    card.innerHTML = `
+      <div class="preview">
+        ${item.objectUrl ? `<img src="${item.objectUrl}" alt="${escapeHtml(outName)}">` : '<p style="color:#666;font-size:13px;">Processing...</p>'}
+      </div>
+      <div class="info">
+        <div class="name">${escapeHtml(outName)}</div>
+        <div class="stats">
+          <span>${item.originalW || '?'}×${item.originalH || '?'} → ${item.resizedW || '?'}×${item.resizedH || '?'}</span>
+        </div>
+        <div class="stats">
+          <span>${formatBytes(item.originalSize)} → ${item.resizedBlob ? formatBytes(item.resizedBlob.size) : '...'}</span>
+          ${savings != null ? `<span class="savings ${savings < 0 ? 'negative' : ''}">${savings >= 0 ? '−' : '+'}${Math.abs(savings).toFixed(1)}%</span>` : ''}
+        </div>
+        ${item.error ? `<div class="error">${escapeHtml(item.error)}</div>` : ''}
+      </div>
+      <div class="actions">
+        <button data-action="view" ${item.resizedBlob ? '' : 'disabled'}>View</button>
+        <button data-action="download" ${item.resizedBlob ? '' : 'disabled'}>Download</button>
+        <button data-action="remove" class="secondary">Remove</button>
+      </div>
+    `;
+
+    card.querySelector('[data-action="view"]').onclick = () => openGallery(items.indexOf(item));
+    card.querySelector('[data-action="download"]').onclick = () => downloadItem(item);
+    card.querySelector('[data-action="remove"]').onclick = () => removeItem(item);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+  }
+
+  function formatBytes(bytes) {
+    if (bytes == null) return '?';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function downloadItem(item) {
+    if (!item.resizedBlob) return;
+    const baseName = item.name.replace(/\.[^.]+$/, '');
+    triggerDownload(item.resizedBlob, baseName + '.webp');
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadAll() {
+    items.forEach((item, idx) => {
+      if (item.resizedBlob) {
+        setTimeout(() => downloadItem(item), idx * 80);
+      }
+    });
+  }
+
+  function removeItem(item) {
+    const idx = items.indexOf(item);
+    if (idx >= 0) items.splice(idx, 1);
+    if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+    if (item.originalUrl) URL.revokeObjectURL(item.originalUrl);
+    const card = document.querySelector(`[data-id="${item.id}"]`);
+    if (card) card.remove();
+    if (galleryEl.classList.contains('open')) {
+      if (!items.length) {
+        closeGallery();
+      } else {
+        if (galleryIndex >= items.length) galleryIndex = items.length - 1;
+        renderGallery();
+      }
+    }
+    updateButtonState();
+    setStatus(items.length ? `${items.length} image(s).` : '');
+  }
+
+  function clearAll() {
+    items.slice().forEach(removeItem);
+    setStatus('');
+  }
+
+  function reprocessAll() {
+    const { maxW, maxH } = getConstraints();
+    if (maxW == null && maxH == null) {
+      setStatus('Set max width and/or max height first.');
+      return;
+    }
+    setStatus(`Reprocessing ${items.length} image(s)...`);
+    items.forEach(item => processItem(item));
+    if (galleryEl.classList.contains('open')) renderGallery();
+  }
+
+  function openGallery(index) {
+    if (!items.length) return;
+    galleryIndex = Math.max(0, Math.min(index, items.length - 1));
+    galleryEl.classList.add('open');
+    galleryEl.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    renderGallery();
+  }
+
+  function closeGallery() {
+    galleryEl.classList.remove('open');
+    galleryEl.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    origImg.removeAttribute('src');
+    resImg.removeAttribute('src');
+  }
+
+  function navGallery(delta) {
+    if (!items.length) return;
+    galleryIndex = (galleryIndex + delta + items.length) % items.length;
+    renderGallery();
+  }
+
+  function renderGallery() {
+    if (!items.length) return;
+    const item = items[galleryIndex];
+    galleryTitle.textContent = item.name;
+    galleryCounter.textContent = `${galleryIndex + 1} / ${items.length}`;
+    origImg.src = item.originalUrl || '';
+    resImg.src = item.objectUrl || '';
+    origDims.textContent = item.originalW
+      ? `${item.originalW}×${item.originalH} · ${formatBytes(item.originalSize)}`
+      : '';
+    resDims.textContent = item.resizedBlob
+      ? `${item.resizedW}×${item.resizedH} · ${formatBytes(item.resizedBlob.size)}`
+      : 'pending...';
+    const multi = items.length > 1;
+    galleryPrev.disabled = !multi;
+    galleryNext.disabled = !multi;
+  }
+})();
+</script>
+</body>
+</html>
